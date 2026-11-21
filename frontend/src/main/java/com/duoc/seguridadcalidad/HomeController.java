@@ -6,7 +6,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.stereotype.Controller;
@@ -25,9 +27,11 @@ public class HomeController {
     private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
     private final EventoService eventoService;
+    private final String urlPublica;
 
-    public HomeController(EventoService eventoService) {
+    public HomeController(EventoService eventoService, @Value("${app.url-publica}") String urlPublica) {
         this.eventoService = eventoService;
+        this.urlPublica = urlPublica;
     }
 
     /** [Pública] Inicio: próximos eventos, destacados, avisos y acceso al login. */
@@ -69,12 +73,21 @@ public class HomeController {
         return "buscar";
     }
 
-    /** [Privada] Detalle del evento. Solo usuarios autenticados. */
+    /**
+     * [Privada] Detalle del evento con sus comentarios, valoración promedio y
+     * enlaces para compartir. Solo usuarios autenticados.
+     */
     @GetMapping("/eventos/{id}")
-    public String detalle(@PathVariable Long id, Model model,
+    public String detalle(@PathVariable Long id, Model model, Authentication autenticacion,
                           HttpServletRequest request, HttpServletResponse response) {
         try {
-            model.addAttribute("evento", eventoService.detalle(id));
+            EventoDetalle evento = eventoService.detalle(id);
+            ComentariosEvento comentarios = eventoService.comentarios(id);
+            model.addAttribute("evento", evento);
+            model.addAttribute("comentarios", comentarios);
+            model.addAttribute("yaComento", comentarios.comentarios().stream()
+                    .anyMatch(c -> c.autor().equals(autenticacion.getName())));
+            model.addAttribute("enlace", urlPublica + "/eventos/" + evento.id());
             return "evento";
         } catch (SesionExpiradaException e) {
             // El token ya no es válido: se cierra la sesión y se pide iniciar sesión de nuevo.

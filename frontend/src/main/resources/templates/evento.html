@@ -49,8 +49,79 @@
                 <li>Alojamiento: <strong th:text="*{alojamiento} ? 'Sí' : 'No'"
                                          th:classappend="*{alojamiento} ? 'si' : 'no'">No</strong></li>
             </ul>
+
+            <!-- Compartir: enlaces simples, sin scripts de redes sociales (respeta la CSP) -->
+            <h2>Compartir</h2>
+            <div class="compartir">
+                <a class="boton boton-secundario" target="_blank" rel="noopener noreferrer"
+                   th:href="@{https://wa.me/(text=${evento.nombre + ' ' + enlace})}" href="#">WhatsApp</a>
+                <a class="boton boton-secundario" target="_blank" rel="noopener noreferrer"
+                   th:href="@{https://twitter.com/intent/tweet(text=${evento.nombre},url=${enlace})}" href="#">X</a>
+                <a class="boton boton-secundario" target="_blank" rel="noopener noreferrer"
+                   th:href="@{https://www.facebook.com/sharer/sharer.php(u=${enlace})}" href="#">Facebook</a>
+            </div>
+            <label class="enlace-compartir">Enlace del evento (para copiar)
+                <input type="text" readonly th:value="${enlace}" value="http://localhost:8080/eventos/1">
+            </label>
         </div>
     </article>
+
+    <!-- Comentarios y valoraciones -->
+    <section id="comentarios" class="detalle">
+        <div class="detalle-cuerpo">
+            <h2>Comentarios y valoraciones</h2>
+
+            <p th:if="${comentarios.total == 0}" class="vacio">Todavía no hay comentarios. ¡Sé el primero!</p>
+            <p th:unless="${comentarios.total == 0}" class="promedio">
+                <strong th:text="${#numbers.formatDecimal(comentarios.promedio, 1, 1, 'COMMA')} + ' / 5'">4,5 / 5</strong>
+                <span th:text="${comentarios.total == 1 ? '(1 valoración)' : '(' + comentarios.total + ' valoraciones)'}">(2 valoraciones)</span>
+            </p>
+
+            <p th:if="${comentarioExito}" class="mensaje mensaje-exito" th:text="${comentarioExito}">Publicado.</p>
+            <p th:if="${comentarioError}" class="mensaje mensaje-error" th:text="${comentarioError}">Error.</p>
+
+            <!-- Todo el contenido de los usuarios se muestra con th:text (escapado), nunca con th:utext -->
+            <article class="comentario" th:each="c : ${comentarios.comentarios}">
+                <p class="comentario-cabecera">
+                    <strong th:text="${c.autor}">jugador1</strong>
+                    <span class="estrellas" th:text="${#strings.repeat('★', c.estrellas) + #strings.repeat('☆', 5 - c.estrellas)}"
+                          th:attr="aria-label=${c.estrellas + ' de 5 estrellas'}">★★★★☆</span>
+                    <span class="dato" th:text="${#temporals.format(c.fecha, 'dd/MM/yyyy HH:mm')}">15/11/2026 18:30</span>
+                </p>
+                <p class="comentario-texto" th:text="${c.texto}">Texto del comentario.</p>
+                <img th:if="${c.conFoto}" class="comentario-foto" th:src="@{/comentarios/{id}/foto(id=${c.id})}"
+                     th:alt="${'Foto de ' + c.autor}" alt="Foto del comentario">
+                <p th:if="${c.videoUrl}">
+                    <a th:href="${c.videoUrl}" target="_blank" rel="noopener noreferrer" href="#">Ver video en YouTube</a>
+                </p>
+            </article>
+
+            <p th:if="${yaComento}" class="mensaje mensaje-aviso">Ya publicaste tu comentario en este evento.</p>
+
+            <form th:unless="${yaComento}" class="form-comentario" method="post" enctype="multipart/form-data"
+                  th:action="@{/eventos/{id}/comentarios(id=${evento.id})}" action="#">
+                <h3>Deja tu comentario</h3>
+                <label>Comentario
+                    <textarea name="texto" rows="4" maxlength="500" required></textarea>
+                </label>
+                <fieldset class="valoracion">
+                    <legend>Valoración</legend>
+                    <label th:each="n : ${#numbers.sequence(5, 1)}">
+                        <input type="radio" name="estrellas" th:value="${n}" value="5" required>
+                        <span th:text="${#strings.repeat('★', n)}">★★★★★</span>
+                    </label>
+                </fieldset>
+                <label>Foto (opcional, JPG o PNG, máximo 2 MB)
+                    <input type="file" name="foto" accept="image/jpeg,image/png">
+                </label>
+                <label>Video de YouTube (opcional)
+                    <input type="url" name="videoUrl" maxlength="200"
+                           placeholder="https://www.youtube.com/watch?v=...">
+                </label>
+                <button type="submit" class="boton">Publicar comentario</button>
+            </form>
+        </div>
+    </section>
 
 </main>
 

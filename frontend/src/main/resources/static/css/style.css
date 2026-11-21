@@ -121,6 +121,34 @@ input, select {
 .si { color: var(--exito); }
 .no { color: var(--texto-suave); }
 
+/* Compartir */
+.compartir { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.enlace-compartir { max-width: 480px; }
+
+/* Comentarios y valoraciones */
+.promedio { font-size: 1.1rem; }
+.promedio span { color: var(--texto-suave); font-size: .95rem; }
+.comentario { border-top: 1px solid var(--borde); padding: 12px 0; }
+.comentario-cabecera { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; margin: 0 0 4px; }
+.comentario-texto { margin: 0 0 8px; white-space: pre-line; overflow-wrap: anywhere; }
+.comentario-foto { max-width: 320px; border: 1px solid var(--borde); border-radius: 4px; margin-bottom: 8px; }
+.estrellas { color: #b7791f; letter-spacing: .05em; }
+.form-comentario {
+    border-top: 1px solid var(--borde); padding-top: 12px;
+    display: flex; flex-direction: column; gap: 12px; max-width: 560px;
+}
+.form-comentario h3 { margin: 0; }
+.form-comentario .boton { align-self: flex-start; }
+textarea {
+    font: inherit; font-weight: 400; padding: 8px; resize: vertical;
+    border: 1px solid var(--borde); border-radius: 4px; background: #fff; width: 100%;
+}
+.valoracion { border: 1px solid var(--borde); border-radius: 4px; padding: 8px 12px; margin: 0; }
+.valoracion legend { font-weight: 600; font-size: .9rem; padding: 0 4px; }
+.valoracion label { flex-direction: row; align-items: center; gap: 8px; font-weight: 400; }
+.valoracion input { width: auto; }
+.valoracion span { color: #b7791f; }
+
 /* Login */
 .caja-login {
     max-width: 380px; margin: 40px auto; background: var(--superficie);

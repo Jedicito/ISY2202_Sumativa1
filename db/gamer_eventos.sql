@@ -22,8 +22,9 @@ USE gamer_eventos;
 
 -- ---------------------------------------------------------------------
 -- 2. Usuario de MySQL exclusivo para la aplicación (mínimo privilegio)
---    La aplicación solo lee datos, por lo que solo recibe SELECT sobre
---    esta base. No se usa root desde la aplicación.
+--    La aplicación lee datos (SELECT sobre esta base) y solo puede
+--    escribir en la tabla "comentario" (INSERT, ver sección 3).
+--    No se usa root desde la aplicación.
 --    Contraseña de DEMO: cámbiala si quieres, pero debe coincidir con la del
 --    archivo backend/config/application.properties.
 -- ---------------------------------------------------------------------
@@ -63,6 +64,30 @@ CREATE TABLE evento (
   imagen           VARCHAR(100)  NOT NULL,
   PRIMARY KEY (id)
 ) ENGINE = InnoDB;
+
+-- Comentarios y valoraciones de los eventos.
+-- Cada usuario publica un solo comentario por evento, con su valoración
+-- de 1 a 5 estrellas, una foto opcional y un link de YouTube opcional.
+CREATE TABLE comentario (
+  id          BIGINT        NOT NULL AUTO_INCREMENT,
+  evento_id   BIGINT        NOT NULL,
+  usuario_id  BIGINT        NOT NULL,
+  texto       VARCHAR(500)  NOT NULL,
+  estrellas   INT           NOT NULL,
+  foto        VARCHAR(255)  NULL,      -- nombre del archivo guardado por el backend
+  video_url   VARCHAR(200)  NULL,      -- solo links de YouTube
+  fecha       DATETIME      NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY uk_comentario_evento_usuario (evento_id, usuario_id),
+  CONSTRAINT fk_comentario_evento  FOREIGN KEY (evento_id)  REFERENCES evento (id),
+  CONSTRAINT fk_comentario_usuario FOREIGN KEY (usuario_id) REFERENCES usuario (id),
+  CONSTRAINT ck_comentario_estrellas CHECK (estrellas BETWEEN 1 AND 5)
+) ENGINE = InnoDB;
+
+-- La aplicación solo puede agregar comentarios: no puede modificarlos ni
+-- borrarlos, ni escribir en las tablas usuario y evento.
+GRANT INSERT ON gamer_eventos.comentario TO 'gamer_app'@'localhost';
+FLUSH PRIVILEGES;
 
 -- ---------------------------------------------------------------------
 -- 4. Usuarios (contraseñas cifradas con BCrypt, factor 10)
@@ -125,7 +150,24 @@ INSERT INTO evento (nombre, categoria, juego, ciudad, direccion, fecha_hora,
 );
 
 -- ---------------------------------------------------------------------
--- 6. Verificación rápida
+-- 6. Comentarios de ejemplo (datos ficticios, sin foto)
+-- ---------------------------------------------------------------------
+INSERT INTO comentario (evento_id, usuario_id, texto, estrellas, foto, video_url, fecha) VALUES
+(
+  1, 3,
+  'Muy buena organización el año pasado. La final se vio increíble en pantalla grande.',
+  5, NULL, NULL, '2026-11-15 18:30:00'
+),
+(
+  3, 2,
+  'Buena red y buen ambiente. Recomiendo llevar alargador, los enchufes se llenan rápido.',
+  4, NULL, NULL, '2026-11-16 21:10:00'
+);
+
+-- ---------------------------------------------------------------------
+-- 7. Verificación rápida
 -- ---------------------------------------------------------------------
 SELECT id, username, rol FROM usuario;
 SELECT id, nombre, categoria, ciudad, fecha_hora, destacado FROM evento;
+SELECT id, evento_id, usuario_id, estrellas, fecha FROM comentario;
+SHOW GRANTS FOR 'gamer_app'@'localhost';
