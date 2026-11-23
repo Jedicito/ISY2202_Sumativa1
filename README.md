@@ -33,11 +33,16 @@ Navegador ──► Frontend (8080) ──► Backend (8081) ──► MySQL (33
 
 1. Abre **MySQL Workbench** y conéctate como `root`.
 2. *File → Open SQL Script…* y elige `db/gamer_eventos.sql`.
-3. Presiona el **rayo** (*Execute*). Al final verás 3 usuarios y 4 eventos.
+3. Presiona el **rayo** (*Execute*). Al final verás 3 usuarios, 4 eventos,
+   2 comentarios de ejemplo y los permisos de `gamer_app`.
 
-El script crea la base `gamer_eventos`, las tablas `usuario` y `evento`, y un
-usuario de MySQL solo para la aplicación (`gamer_app`, con permiso únicamente de
-lectura). Se puede ejecutar de nuevo cuando quieras: deja los datos como al inicio.
+El script crea la base `gamer_eventos`, las tablas `usuario`, `evento` y
+`comentario`, y un usuario de MySQL solo para la aplicación (`gamer_app`): puede
+leer todas las tablas y **solo agregar** comentarios (sin modificar ni borrar).
+Se puede ejecutar de nuevo cuando quieras: deja los datos como al inicio.
+
+> Si vienes de la versión anterior, **vuelve a ejecutar el script**: la tabla
+> `comentario` es nueva.
 
 ## 2. Levantar el backend (puerto 8081)
 
@@ -93,7 +98,9 @@ Son credenciales de demostración: no las uses en otros sistemas.
 |-------------------|---------|-------------|
 | `/`, `/home`      | Pública | Inicio: próximos eventos, destacados, avisos y acceso al login |
 | `/buscar`         | Pública | Búsqueda por nombre, categoría, juego, ciudad y fecha |
-| `/eventos/{id}`   | Privada | Detalle del evento (requiere iniciar sesión) |
+| `/eventos/{id}`   | Privada | Detalle del evento, comentarios, valoración promedio y enlaces para compartir |
+| `POST /eventos/{id}/comentarios` | Privada | Publica el comentario: texto, estrellas (1 a 5), foto opcional y link de YouTube opcional |
+| `/comentarios/{id}/foto` | Privada | Foto de un comentario (el frontend la pide al backend con el token) |
 | `/login`          | Pública | Inicio de sesión |
 
 ### Backend (API REST)
@@ -103,6 +110,9 @@ Son credenciales de demostración: no las uses en otros sistemas.
 | `POST /login`        | Pública           | Recibe `user` y `encryptedPass`; responde JSON con `token`, `username` y `roles` |
 | `GET /eventos`       | Pública           | Lista y búsqueda (`nombre`, `categoria`, `juego`, `ciudad`, `fecha=AAAA-MM-DD`) |
 | `GET /eventos/{id}`  | Privada (JWT)     | Detalle del evento. Sin token responde 401 |
+| `GET /eventos/{id}/comentarios` | Privada (JWT) | Comentarios del evento y valoración promedio |
+| `POST /eventos/{id}/comentarios` | Privada (JWT) | `multipart/form-data`: `texto`, `estrellas`, `videoUrl` (opcional), `foto` (opcional). El autor se toma del token. Responde 201, o 400 con `{"error": "..."}` |
+| `GET /comentarios/{id}/foto` | Privada (JWT) | Foto del comentario (`image/jpeg` o `image/png`) |
 | `GET /actuator/health` | Privada (JWT, rol ADMIN) | Estado de la aplicación. Sin token de ADMIN responde 401/403 |
 
 ## Prueba rápida
@@ -112,7 +122,16 @@ Son credenciales de demostración: no las uses en otros sistemas.
 3. Haz clic en **Ver detalle**: te lleva al login.
 4. Ingresa con una contraseña incorrecta: aparece "Usuario o contraseña incorrectos".
 5. Ingresa con `jugador1`: vuelves directo al detalle del evento.
-6. **Cerrar sesión**: vuelves al login con el mensaje de sesión cerrada.
+6. En el detalle, baja a **Comentarios y valoraciones**: escribe un comentario,
+   elige las estrellas y, si quieres, agrega una foto o un link de YouTube.
+7. Al publicar, el comentario aparece en la lista y el formulario se reemplaza
+   por "Ya publicaste tu comentario en este evento" (uno por usuario y evento).
+8. **Compartir**: los botones abren WhatsApp, X o Facebook con el enlace del evento.
+9. **Cerrar sesión**: vuelves al login con el mensaje de sesión cerrada.
+
+Las fotos quedan en `backend/uploads/fotos/` (fuera del repositorio, ver `.gitignore`),
+con un nombre aleatorio generado por el backend. Solo se aceptan archivos que realmente
+sean JPG o PNG (se revisa su contenido, no la extensión) de hasta 2 MB.
 
 ## Versiones
 
@@ -120,8 +139,11 @@ Son credenciales de demostración: no las uses en otros sistemas.
 |-----------------|-------------|
 | `v1-vulnerable` | Versión analizada en el primer escaneo de ZAP |
 | `v2-segura`     | Versión con las correcciones de los hallazgos de ZAP y de la revisión del código |
+| `v3-final`      | Entrega de la semana 3 |
+| `v4-pre-analisis` | Comentarios, valoraciones, fotos y compartir. Versión analizada con SpotBugs + Find Security Bugs (contiene vulnerabilidades a corregir) |
+| `v5-final`      | Correcciones del análisis con SpotBugs: inyección SQL, path traversal en las fotos y limpieza de datos en logs y redirecciones |
 
-Para ver las diferencias entre ambas: `git diff v1-vulnerable v2-segura`
+Para ver las diferencias entre dos versiones: `git diff v1-vulnerable v2-segura`
 
 ---
 

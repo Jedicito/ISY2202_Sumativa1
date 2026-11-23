@@ -60,7 +60,8 @@ public class WebSecurityConfig {
     /** Login fallido: vuelve al formulario con el motivo, sin mostrar errores técnicos. */
     private void loginFallido(HttpServletRequest request, HttpServletResponse response,
                               AuthenticationException exception) throws IOException {
-        String motivo = exception instanceof AuthenticationServiceException ? "servicio" : "error";
-        response.sendRedirect(request.getContextPath() + "/login?" + motivo);
+        // Destinos fijos: la redirección nunca depende de datos de la petición.
+        boolean servicioCaido = exception instanceof AuthenticationServiceException;
+        response.sendRedirect(servicioCaido ? "/login?servicio" : "/login?error");
     }
 }

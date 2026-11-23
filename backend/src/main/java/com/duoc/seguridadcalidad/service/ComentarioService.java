@@ -1,19 +1,19 @@
 package com.duoc.seguridadcalidad.service;
 
-import java.io.File;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Locale;
-import java.util.Set;
+import java.util.UUID;
 import java.util.regex.Pattern;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
@@ -33,30 +33,35 @@ public class ComentarioService {
 
     private static final int LARGO_MAXIMO_TEXTO = 500;
     private static final long TAMANO_MAXIMO_FOTO = 2L * 1024 * 1024;
-    private static final Set<String> EXTENSIONES_FOTO = Set.of("jpg", "jpeg", "png");
 
     /** Solo links de video de YouTube: https://www.youtube.com/watch?v=ID o https://youtu.be/ID */
     private static final Pattern VIDEO_YOUTUBE = Pattern.compile(
             "^https://(www\\.)?(youtube\\.com/watch\\?v=|youtu\\.be/)[A-Za-z0-9_-]{11}$");
 
+    /** Único formato de nombre de foto aceptado: el que genera el backend (UUID + extensión). */
+    private static final Pattern NOMBRE_FOTO = Pattern.compile(
+            "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png)$");
+
+    /** Firmas (primeros bytes) de los formatos aceptados. */
+    private static final byte[] FIRMA_JPG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};
+    private static final byte[] FIRMA_PNG = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
+
     private final ComentarioRepository comentarioRepository;
     private final EventoRepository eventoRepository;
     private final UsuarioRepository usuarioRepository;
-    private final JdbcTemplate jdbcTemplate;
-    private final File directorioFotos;
+    private final Path directorioFotos;
 
     public ComentarioService(ComentarioRepository comentarioRepository,
                              EventoRepository eventoRepository,
                              UsuarioRepository usuarioRepository,
-                             JdbcTemplate jdbcTemplate,
                              @Value("${app.fotos.directorio}") String directorioFotos) {
         this.comentarioRepository = comentarioRepository;
         this.eventoRepository = eventoRepository;
         this.usuarioRepository = usuarioRepository;
-        this.jdbcTemplate = jdbcTemplate;
-        this.directorioFotos = new File(directorioFotos).getAbsoluteFile();
+        // La carpeta viene de application.properties (configuración del servidor), no del usuario.
+        this.directorioFotos = Path.of(directorioFotos).toAbsolutePath().normalize();
         try {
-            Files.createDirectories(this.directorioFotos.toPath());
+            Files.createDirectories(this.directorioFotos);
         } catch (IOException e) {
             throw new UncheckedIOException("No se pudo crear la carpeta de fotos", e);
         }
@@ -105,15 +110,12 @@ public class ComentarioService {
 
         String nombreFoto = guardarFoto(foto);
 
-        // [v4] El INSERT se arma concatenando los datos del usuario dentro del SQL:
-        // vulnerable a inyección SQL (OWASP A03). Se corrige después del análisis.
-        String sql = "INSERT INTO comentario (evento_id, usuario_id, texto, estrellas, foto, video_url, fecha) VALUES ("
-                + eventoId + ", " + usuario.getId() + ", '" + textoLimpio + "', " + estrellas + ", "
-                + (nombreFoto == null ? "NULL" : "'" + nombreFoto + "'") + ", "
-                + (video == null ? "NULL" : "'" + video + "'") + ", NOW())";
+        // JPA arma un INSERT con parámetros: los datos del usuario nunca forman parte del SQL.
         try {
-            jdbcTemplate.update(sql);
+            comentarioRepository.save(new Comentario(eventoId, usuario, textoLimpio, estrellas,
+                    nombreFoto, video, LocalDateTime.now()));
         } catch (DataIntegrityViolationException e) {
+            borrarFoto(nombreFoto);
             throw new SolicitudInvalidaException("Ya publicaste tu comentario en este evento.");
         }
     }
@@ -123,17 +125,20 @@ public class ComentarioService {
         Comentario comentario = comentarioRepository.findById(comentarioId)
                 .filter(c -> c.getFoto() != null)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND));
-        File archivo = new File(directorioFotos, comentario.getFoto());
+        Path archivo = rutaDentroDeFotos(comentario.getFoto());
         try {
-            byte[] contenido = Files.readAllBytes(archivo.toPath());
-            MediaType tipo = "png".equals(extension(comentario.getFoto())) ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG;
+            byte[] contenido = Files.readAllBytes(archivo);
+            MediaType tipo = comentario.getFoto().endsWith(".png") ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG;
             return new FotoComentario(contenido, tipo);
         } catch (IOException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
     }
 
-    /** Guarda la foto (opcional) y devuelve el nombre con que quedó guardada. */
+    /**
+     * Guarda la foto (opcional) y devuelve el nombre con que quedó guardada.
+     * El nombre lo genera el backend: el nombre original del archivo no se usa.
+     */
     private String guardarFoto(MultipartFile foto) {
         if (foto == null || foto.isEmpty()) {
             return null;
@@ -141,30 +146,73 @@ public class ComentarioService {
         if (foto.getSize() > TAMANO_MAXIMO_FOTO) {
             throw new SolicitudInvalidaException("La foto puede pesar como máximo 2 MB.");
         }
-        String nombre = foto.getOriginalFilename();
-        if (!StringUtils.hasText(nombre) || !EXTENSIONES_FOTO.contains(extension(nombre))) {
-            throw new SolicitudInvalidaException("La foto debe ser JPG o PNG.");
-        }
-        // [v4] Se usa el nombre original que envía el usuario para guardar el archivo:
-        // vulnerable a path traversal (ej. "../../archivo.png"). Se corrige después del análisis.
-        File destino = new File(directorioFotos, nombre);
         try {
-            foto.transferTo(destino);
+            byte[] contenido = foto.getBytes();
+            String extension = extensionSegunContenido(contenido);
+            if (extension == null) {
+                throw new SolicitudInvalidaException("La foto debe ser JPG o PNG.");
+            }
+            String nombre = UUID.randomUUID() + "." + extension;
+            Files.write(rutaDentroDeFotos(nombre), contenido, StandardOpenOption.CREATE_NEW);
+            return nombre;
         } catch (IOException e) {
             throw new UncheckedIOException("No se pudo guardar la foto", e);
         }
-        return nombre;
+    }
+
+    /**
+     * Ruta de una foto, solo si el nombre tiene el formato generado por el backend
+     * y la ruta resultante queda dentro de la carpeta de fotos.
+     */
+    private Path rutaDentroDeFotos(String nombre) {
+        if (nombre == null || !NOMBRE_FOTO.matcher(nombre).matches()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        Path ruta = directorioFotos.resolve(nombre).normalize();
+        if (!ruta.startsWith(directorioFotos)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND);
+        }
+        return ruta;
+    }
+
+    private void borrarFoto(String nombre) {
+        if (nombre == null) {
+            return;
+        }
+        try {
+            Files.deleteIfExists(rutaDentroDeFotos(nombre));
+        } catch (IOException e) {
+            // Si no se puede borrar queda un archivo huérfano; no afecta al usuario.
+        }
+    }
+
+    /** "jpg" o "png" según los primeros bytes del archivo; null si no es ninguno. */
+    private static String extensionSegunContenido(byte[] contenido) {
+        if (empiezaCon(contenido, FIRMA_PNG)) {
+            return "png";
+        }
+        if (empiezaCon(contenido, FIRMA_JPG)) {
+            return "jpg";
+        }
+        return null;
+    }
+
+    private static boolean empiezaCon(byte[] contenido, byte[] firma) {
+        if (contenido.length < firma.length) {
+            return false;
+        }
+        for (int i = 0; i < firma.length; i++) {
+            if (contenido[i] != firma[i]) {
+                return false;
+            }
+        }
+        return true;
     }
 
     private void verificarEvento(Long eventoId) {
         if (!eventoRepository.existsById(eventoId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND);
         }
-    }
-
-    private static String extension(String nombre) {
-        int punto = nombre.lastIndexOf('.');
-        return punto < 0 ? "" : nombre.substring(punto + 1).toLowerCase(Locale.ROOT);
     }
 
     /** Foto lista para enviar: bytes y tipo (image/jpeg o image/png). */

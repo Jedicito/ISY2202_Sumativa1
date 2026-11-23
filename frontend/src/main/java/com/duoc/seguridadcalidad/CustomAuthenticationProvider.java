@@ -42,7 +42,7 @@ public class CustomAuthenticationProvider implements AuthenticationProvider {
     public Authentication authenticate(final Authentication authentication) throws AuthenticationException {
         final String name = authentication.getName();
         final String password = authentication.getCredentials().toString();
-        final String ip = origen(authentication);
+        final String ip = limpiar(origen(authentication));
 
         final MultiValueMap<String, String> requestBody = new LinkedMultiValueMap<>();
         requestBody.add("user", name);

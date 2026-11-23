@@ -49,11 +49,11 @@ public class AuthController {
                     .map(GrantedAuthority::getAuthority)
                     .toList();
             String token = jwtService.generarToken(auth.getName(), roles);
-            log.info("Login exitoso: usuario={}, origen={}", limpiar(auth.getName()), request.getRemoteAddr());
+            log.info("Login exitoso: usuario={}, origen={}", limpiar(auth.getName()), limpiar(request.getRemoteAddr()));
             return ResponseEntity.ok(new LoginResponse(token, auth.getName(), roles));
         } catch (AuthenticationException e) {
             // Se registra el intento fallido sin la contraseña.
-            log.warn("Login fallido: usuario={}, origen={}", limpiar(user), request.getRemoteAddr());
+            log.warn("Login fallido: usuario={}, origen={}", limpiar(user), limpiar(request.getRemoteAddr()));
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "Credenciales inválidas"));
         }
     }

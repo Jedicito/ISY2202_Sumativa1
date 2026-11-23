@@ -48,6 +48,17 @@ public class Comentario {
     protected Comentario() {
     }
 
+    public Comentario(Long eventoId, Usuario usuario, String texto, int estrellas,
+                      String foto, String videoUrl, LocalDateTime fecha) {
+        this.eventoId = eventoId;
+        this.usuario = usuario;
+        this.texto = texto;
+        this.estrellas = estrellas;
+        this.foto = foto;
+        this.videoUrl = videoUrl;
+        this.fecha = fecha;
+    }
+
     public Long getId() {
         return id;
     }
