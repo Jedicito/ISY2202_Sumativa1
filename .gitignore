@@ -34,3 +34,6 @@ logs/
 *.session
 *.session.*
 zap-reports/
+
+# --- Fotos subidas por los usuarios (datos, no código) ---
+uploads/
