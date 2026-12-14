@@ -21,6 +21,9 @@ desktop.ini
 .env
 .env.*
 application-local.properties
+# Configuración con credenciales (ej. backend/config/application.properties).
+# En git va solo la plantilla *.properties.example, con valores ficticios.
+**/config/*.properties
 *.p12
 *.jks
 *.pem

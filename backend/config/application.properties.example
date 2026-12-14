@@ -1,0 +1,12 @@
+# Plantilla de la configuración local del backend.
+#
+# 1. Copia este archivo como "application.properties" en esta misma carpeta
+#    (backend/config/application.properties). Ese archivo está excluido de git.
+# 2. Reemplaza el valor de ejemplo por la contraseña real del usuario de MySQL
+#    "gamer_app". Es la misma que le asignas con ALTER USER en Workbench
+#    (ver README, sección "1. Base de datos").
+#
+# Spring Boot lee backend/config/application.properties automáticamente cuando
+# el backend se ejecuta desde la carpeta "backend". En un ambiente productivo
+# se reemplaza por variables de entorno o un gestor de secretos.
+spring.datasource.password=CAMBIAR_POR_LA_CLAVE_DE_GAMER_APP

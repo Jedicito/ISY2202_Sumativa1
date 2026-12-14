@@ -25,13 +25,18 @@ USE gamer_eventos;
 --    La aplicación lee datos (SELECT sobre esta base) y solo puede
 --    escribir en la tabla "comentario" (INSERT, ver sección 3).
 --    No se usa root desde la aplicación.
---    Contraseña de DEMO: cámbiala si quieres, pero debe coincidir con la del
---    archivo backend/config/application.properties.
+--
+--    Este script NO contiene la contraseña: crea el usuario BLOQUEADO
+--    (nadie puede iniciar sesión con él). La contraseña se asigna una sola
+--    vez en Workbench, con la misma clave de backend/config/application.properties:
+--
+--      ALTER USER 'gamer_app'@'localhost' IDENTIFIED BY '<tu clave>' ACCOUNT UNLOCK;
+--
+--    (ver README, sección "1. Base de datos"). Volver a ejecutar este script
+--    no cambia la contraseña ni vuelve a bloquear el usuario.
 -- ---------------------------------------------------------------------
-DROP USER IF EXISTS 'gamer_app'@'localhost';
-CREATE USER 'gamer_app'@'localhost' IDENTIFIED BY 'GamerApp2026';
+CREATE USER IF NOT EXISTS 'gamer_app'@'localhost' ACCOUNT LOCK;
 GRANT SELECT ON gamer_eventos.* TO 'gamer_app'@'localhost';
-FLUSH PRIVILEGES;
 
 -- ---------------------------------------------------------------------
 -- 3. Tablas
@@ -90,11 +95,9 @@ GRANT INSERT ON gamer_eventos.comentario TO 'gamer_app'@'localhost';
 FLUSH PRIVILEGES;
 
 -- ---------------------------------------------------------------------
--- 4. Usuarios (contraseñas cifradas con BCrypt, factor 10)
---    Credenciales de DEMO (solo para pruebas):
---      admin    / Admin-2026     (rol ADMIN)
---      jugador1 / Jugador1-2026  (rol USER)
---      jugador2 / Jugador2-2026  (rol USER)
+-- 4. Usuarios de la aplicación (contraseñas cifradas con BCrypt, factor 10)
+--    Las credenciales de demostración se entregan en el informe, no en el
+--    repositorio.
 -- ---------------------------------------------------------------------
 INSERT INTO usuario (username, password, rol) VALUES
   ('admin',    '$2a$10$4VrHTtOAKAJiwBQpFJ7zhOdDJBx.yPdMkEVkCAURlPSuK5zBoDTYW', 'ADMIN'),
