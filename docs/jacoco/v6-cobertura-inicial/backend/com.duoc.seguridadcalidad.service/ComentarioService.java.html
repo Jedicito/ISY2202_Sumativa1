@@ -1,0 +1,222 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ComentarioService.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">gamer-eventos-backend</a> &gt; <a href="index.source.html" class="el_package">com.duoc.seguridadcalidad.service</a> &gt; <span class="el_source">ComentarioService.java</span></div><h1>ComentarioService.java</h1><pre class="source lang-java linenums">package com.duoc.seguridadcalidad.service;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.UUID;
+import java.util.regex.Pattern;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.stereotype.Service;
+import org.springframework.util.StringUtils;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.server.ResponseStatusException;
+
+import com.duoc.seguridadcalidad.dto.ComentarioResumen;
+import com.duoc.seguridadcalidad.dto.ComentariosEvento;
+import com.duoc.seguridadcalidad.model.Comentario;
+import com.duoc.seguridadcalidad.model.Usuario;
+import com.duoc.seguridadcalidad.repository.ComentarioRepository;
+import com.duoc.seguridadcalidad.repository.EventoRepository;
+import com.duoc.seguridadcalidad.repository.UsuarioRepository;
+
+/** Comentarios, valoraciones y fotos de los eventos. */
+@Service
+public class ComentarioService {
+
+    private static final int LARGO_MAXIMO_TEXTO = 500;
+    private static final long TAMANO_MAXIMO_FOTO = 2L * 1024 * 1024;
+
+    /** Solo links de video de YouTube: https://www.youtube.com/watch?v=ID o https://youtu.be/ID */
+<span class="fc" id="L38">    private static final Pattern VIDEO_YOUTUBE = Pattern.compile(</span>
+            &quot;^https://(www\\.)?(youtube\\.com/watch\\?v=|youtu\\.be/)[A-Za-z0-9_-]{11}$&quot;);
+
+    /** Único formato de nombre de foto aceptado: el que genera el backend (UUID + extensión). */
+<span class="fc" id="L42">    private static final Pattern NOMBRE_FOTO = Pattern.compile(</span>
+            &quot;^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\\.(jpg|png)$&quot;);
+
+    /** Firmas (primeros bytes) de los formatos aceptados. */
+<span class="fc" id="L46">    private static final byte[] FIRMA_JPG = {(byte) 0xFF, (byte) 0xD8, (byte) 0xFF};</span>
+<span class="fc" id="L47">    private static final byte[] FIRMA_PNG = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};</span>
+
+    private final ComentarioRepository comentarioRepository;
+    private final EventoRepository eventoRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final Path directorioFotos;
+
+    public ComentarioService(ComentarioRepository comentarioRepository,
+                             EventoRepository eventoRepository,
+                             UsuarioRepository usuarioRepository,
+<span class="fc" id="L57">                             @Value(&quot;${app.fotos.directorio}&quot;) String directorioFotos) {</span>
+<span class="fc" id="L58">        this.comentarioRepository = comentarioRepository;</span>
+<span class="fc" id="L59">        this.eventoRepository = eventoRepository;</span>
+<span class="fc" id="L60">        this.usuarioRepository = usuarioRepository;</span>
+        // La carpeta viene de application.properties (configuración del servidor), no del usuario.
+<span class="fc" id="L62">        this.directorioFotos = Path.of(directorioFotos).toAbsolutePath().normalize();</span>
+        try {
+<span class="fc" id="L64">            Files.createDirectories(this.directorioFotos);</span>
+<span class="nc" id="L65">        } catch (IOException e) {</span>
+<span class="nc" id="L66">            throw new UncheckedIOException(&quot;No se pudo crear la carpeta de fotos&quot;, e);</span>
+<span class="fc" id="L67">        }</span>
+<span class="fc" id="L68">    }</span>
+
+    /** Comentarios de un evento y su valoración promedio. */
+    public ComentariosEvento listar(Long eventoId) {
+<span class="nc" id="L72">        verificarEvento(eventoId);</span>
+<span class="nc" id="L73">        List&lt;ComentarioResumen&gt; comentarios = comentarioRepository.findByEventoIdOrderByFechaDesc(eventoId)</span>
+<span class="nc" id="L74">                .stream()</span>
+<span class="nc" id="L75">                .map(ComentarioResumen::desde)</span>
+<span class="nc" id="L76">                .toList();</span>
+<span class="nc bnc" id="L77" title="All 2 branches missed.">        Double promedio = comentarios.isEmpty() ? null</span>
+<span class="nc" id="L78">                : Math.round(comentarios.stream().mapToInt(ComentarioResumen::estrellas).average().orElse(0) * 10) / 10.0;</span>
+<span class="nc" id="L79">        return new ComentariosEvento(promedio, comentarios.size(), comentarios);</span>
+    }
+
+    /**
+     * Publica el comentario del usuario autenticado. El autor se toma del token
+     * JWT (parámetro username), nunca de los datos del formulario.
+     */
+    public void publicar(Long eventoId, String username, String texto, int estrellas,
+                         String videoUrl, MultipartFile foto) {
+<span class="nc bnc" id="L88" title="All 2 branches missed.">        String textoLimpio = texto == null ? &quot;&quot; : texto.trim();</span>
+<span class="nc bnc" id="L89" title="All 2 branches missed.">        if (textoLimpio.isEmpty()) {</span>
+<span class="nc" id="L90">            throw new SolicitudInvalidaException(&quot;Escribe un comentario.&quot;);</span>
+        }
+<span class="nc bnc" id="L92" title="All 2 branches missed.">        if (textoLimpio.length() &gt; LARGO_MAXIMO_TEXTO) {</span>
+<span class="nc" id="L93">            throw new SolicitudInvalidaException(&quot;El comentario puede tener como máximo 500 caracteres.&quot;);</span>
+        }
+<span class="nc bnc" id="L95" title="All 4 branches missed.">        if (estrellas &lt; 1 || estrellas &gt; 5) {</span>
+<span class="nc" id="L96">            throw new SolicitudInvalidaException(&quot;La valoración debe ser de 1 a 5 estrellas.&quot;);</span>
+        }
+<span class="nc bnc" id="L98" title="All 2 branches missed.">        String video = StringUtils.hasText(videoUrl) ? videoUrl.trim() : null;</span>
+<span class="nc bnc" id="L99" title="All 4 branches missed.">        if (video != null &amp;&amp; !VIDEO_YOUTUBE.matcher(video).matches()) {</span>
+<span class="nc" id="L100">            throw new SolicitudInvalidaException(</span>
+                    &quot;El video debe ser un link de YouTube: https://www.youtube.com/watch?v=... o https://youtu.be/...&quot;);
+        }
+
+<span class="nc" id="L104">        verificarEvento(eventoId);</span>
+<span class="nc" id="L105">        Usuario usuario = usuarioRepository.findByUsername(username)</span>
+<span class="nc" id="L106">                .orElseThrow(() -&gt; new ResponseStatusException(HttpStatus.UNAUTHORIZED));</span>
+<span class="nc bnc" id="L107" title="All 2 branches missed.">        if (comentarioRepository.existsByEventoIdAndUsuarioUsername(eventoId, username)) {</span>
+<span class="nc" id="L108">            throw new SolicitudInvalidaException(&quot;Ya publicaste tu comentario en este evento.&quot;);</span>
+        }
+
+<span class="nc" id="L111">        String nombreFoto = guardarFoto(foto);</span>
+
+        // JPA arma un INSERT con parámetros: los datos del usuario nunca forman parte del SQL.
+        try {
+<span class="nc" id="L115">            comentarioRepository.save(new Comentario(eventoId, usuario, textoLimpio, estrellas,</span>
+<span class="nc" id="L116">                    nombreFoto, video, LocalDateTime.now()));</span>
+<span class="nc" id="L117">        } catch (DataIntegrityViolationException e) {</span>
+<span class="nc" id="L118">            borrarFoto(nombreFoto);</span>
+<span class="nc" id="L119">            throw new SolicitudInvalidaException(&quot;Ya publicaste tu comentario en este evento.&quot;);</span>
+<span class="nc" id="L120">        }</span>
+<span class="nc" id="L121">    }</span>
+
+    /** Contenido y tipo de la foto de un comentario. */
+    public FotoComentario obtenerFoto(Long comentarioId) {
+<span class="nc" id="L125">        Comentario comentario = comentarioRepository.findById(comentarioId)</span>
+<span class="nc bnc" id="L126" title="All 2 branches missed.">                .filter(c -&gt; c.getFoto() != null)</span>
+<span class="nc" id="L127">                .orElseThrow(() -&gt; new ResponseStatusException(HttpStatus.NOT_FOUND));</span>
+<span class="nc" id="L128">        Path archivo = rutaDentroDeFotos(comentario.getFoto());</span>
+        try {
+<span class="nc" id="L130">            byte[] contenido = Files.readAllBytes(archivo);</span>
+<span class="nc bnc" id="L131" title="All 2 branches missed.">            MediaType tipo = comentario.getFoto().endsWith(&quot;.png&quot;) ? MediaType.IMAGE_PNG : MediaType.IMAGE_JPEG;</span>
+<span class="nc" id="L132">            return new FotoComentario(contenido, tipo);</span>
+<span class="nc" id="L133">        } catch (IOException e) {</span>
+<span class="nc" id="L134">            throw new ResponseStatusException(HttpStatus.NOT_FOUND);</span>
+        }
+    }
+
+    /**
+     * Guarda la foto (opcional) y devuelve el nombre con que quedó guardada.
+     * El nombre lo genera el backend: el nombre original del archivo no se usa.
+     */
+    private String guardarFoto(MultipartFile foto) {
+<span class="nc bnc" id="L143" title="All 4 branches missed.">        if (foto == null || foto.isEmpty()) {</span>
+<span class="nc" id="L144">            return null;</span>
+        }
+<span class="nc bnc" id="L146" title="All 2 branches missed.">        if (foto.getSize() &gt; TAMANO_MAXIMO_FOTO) {</span>
+<span class="nc" id="L147">            throw new SolicitudInvalidaException(&quot;La foto puede pesar como máximo 2 MB.&quot;);</span>
+        }
+        try {
+<span class="nc" id="L150">            byte[] contenido = foto.getBytes();</span>
+<span class="nc" id="L151">            String extension = extensionSegunContenido(contenido);</span>
+<span class="nc bnc" id="L152" title="All 2 branches missed.">            if (extension == null) {</span>
+<span class="nc" id="L153">                throw new SolicitudInvalidaException(&quot;La foto debe ser JPG o PNG.&quot;);</span>
+            }
+<span class="nc" id="L155">            String nombre = UUID.randomUUID() + &quot;.&quot; + extension;</span>
+<span class="nc" id="L156">            Files.write(rutaDentroDeFotos(nombre), contenido, StandardOpenOption.CREATE_NEW);</span>
+<span class="nc" id="L157">            return nombre;</span>
+<span class="nc" id="L158">        } catch (IOException e) {</span>
+<span class="nc" id="L159">            throw new UncheckedIOException(&quot;No se pudo guardar la foto&quot;, e);</span>
+        }
+    }
+
+    /**
+     * Ruta de una foto, solo si el nombre tiene el formato generado por el backend
+     * y la ruta resultante queda dentro de la carpeta de fotos.
+     */
+    private Path rutaDentroDeFotos(String nombre) {
+<span class="nc bnc" id="L168" title="All 4 branches missed.">        if (nombre == null || !NOMBRE_FOTO.matcher(nombre).matches()) {</span>
+<span class="nc" id="L169">            throw new ResponseStatusException(HttpStatus.NOT_FOUND);</span>
+        }
+<span class="nc" id="L171">        Path ruta = directorioFotos.resolve(nombre).normalize();</span>
+<span class="nc bnc" id="L172" title="All 2 branches missed.">        if (!ruta.startsWith(directorioFotos)) {</span>
+<span class="nc" id="L173">            throw new ResponseStatusException(HttpStatus.NOT_FOUND);</span>
+        }
+<span class="nc" id="L175">        return ruta;</span>
+    }
+
+    private void borrarFoto(String nombre) {
+<span class="nc bnc" id="L179" title="All 2 branches missed.">        if (nombre == null) {</span>
+<span class="nc" id="L180">            return;</span>
+        }
+        try {
+<span class="nc" id="L183">            Files.deleteIfExists(rutaDentroDeFotos(nombre));</span>
+<span class="nc" id="L184">        } catch (IOException e) {</span>
+            // Si no se puede borrar queda un archivo huérfano; no afecta al usuario.
+<span class="nc" id="L186">        }</span>
+<span class="nc" id="L187">    }</span>
+
+    /** &quot;jpg&quot; o &quot;png&quot; según los primeros bytes del archivo; null si no es ninguno. */
+    private static String extensionSegunContenido(byte[] contenido) {
+<span class="nc bnc" id="L191" title="All 2 branches missed.">        if (empiezaCon(contenido, FIRMA_PNG)) {</span>
+<span class="nc" id="L192">            return &quot;png&quot;;</span>
+        }
+<span class="nc bnc" id="L194" title="All 2 branches missed.">        if (empiezaCon(contenido, FIRMA_JPG)) {</span>
+<span class="nc" id="L195">            return &quot;jpg&quot;;</span>
+        }
+<span class="nc" id="L197">        return null;</span>
+    }
+
+    private static boolean empiezaCon(byte[] contenido, byte[] firma) {
+<span class="nc bnc" id="L201" title="All 2 branches missed.">        if (contenido.length &lt; firma.length) {</span>
+<span class="nc" id="L202">            return false;</span>
+        }
+<span class="nc bnc" id="L204" title="All 2 branches missed.">        for (int i = 0; i &lt; firma.length; i++) {</span>
+<span class="nc bnc" id="L205" title="All 2 branches missed.">            if (contenido[i] != firma[i]) {</span>
+<span class="nc" id="L206">                return false;</span>
+            }
+        }
+<span class="nc" id="L209">        return true;</span>
+    }
+
+    private void verificarEvento(Long eventoId) {
+<span class="nc bnc" id="L213" title="All 2 branches missed.">        if (!eventoRepository.existsById(eventoId)) {</span>
+<span class="nc" id="L214">            throw new ResponseStatusException(HttpStatus.NOT_FOUND);</span>
+        }
+<span class="nc" id="L216">    }</span>
+
+    /** Foto lista para enviar: bytes y tipo (image/jpeg o image/png). */
+<span class="nc" id="L219">    public record FotoComentario(byte[] contenido, MediaType tipo) {</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

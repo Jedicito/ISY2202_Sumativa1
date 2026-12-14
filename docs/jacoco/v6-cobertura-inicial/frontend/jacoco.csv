@@ -1,0 +1,18 @@
+GROUP,PACKAGE,CLASS,INSTRUCTION_MISSED,INSTRUCTION_COVERED,BRANCH_MISSED,BRANCH_COVERED,LINE_MISSED,LINE_COVERED,COMPLEXITY_MISSED,COMPLEXITY_COVERED,METHOD_MISSED,METHOD_COVERED
+gamer-eventos-frontend,com.duoc.seguridadcalidad,TokenStore,10,0,0,0,4,0,3,0,3,0
+gamer-eventos-frontend,com.duoc.seguridadcalidad,EventoDetalle,51,0,0,0,1,0,1,0,1,0
+gamer-eventos-frontend,com.duoc.seguridadcalidad,SesionExpiradaException,4,0,0,0,2,0,1,0,1,0
+gamer-eventos-frontend,com.duoc.seguridadcalidad,LoginController,2,3,0,0,1,1,1,1,1,1
+gamer-eventos-frontend,com.duoc.seguridadcalidad,LoginResponse,12,0,0,0,1,0,1,0,1,0
+gamer-eventos-frontend,com.duoc.seguridadcalidad,WebSecurityConfig,11,120,2,0,3,20,2,8,1,8
+gamer-eventos-frontend,com.duoc.seguridadcalidad,EventoResumen,27,0,0,0,1,0,1,0,1,0
+gamer-eventos-frontend,com.duoc.seguridadcalidad,ComentarioRechazadoException,4,0,0,0,2,0,1,0,1,0
+gamer-eventos-frontend,com.duoc.seguridadcalidad,EventoService.ErrorRespuesta,6,0,0,0,1,0,1,0,1,0
+gamer-eventos-frontend,com.duoc.seguridadcalidad,FrontendApplication,5,3,0,0,2,1,1,1,1,1
+gamer-eventos-frontend,com.duoc.seguridadcalidad,CustomAuthenticationProvider,137,18,12,0,26,6,10,2,4,2
+gamer-eventos-frontend,com.duoc.seguridadcalidad,ComentarioController,46,6,0,0,13,3,2,1,2,1
+gamer-eventos-frontend,com.duoc.seguridadcalidad,EventoService.new ByteArrayResource() {...},10,0,0,0,2,0,2,0,2,0
+gamer-eventos-frontend,com.duoc.seguridadcalidad,EventoService,260,14,20,0,55,5,20,1,10,1
+gamer-eventos-frontend,com.duoc.seguridadcalidad,ComentariosEvento,12,0,0,0,1,0,1,0,1,0
+gamer-eventos-frontend,com.duoc.seguridadcalidad,Comentario,24,0,0,0,1,0,1,0,1,0
+gamer-eventos-frontend,com.duoc.seguridadcalidad,HomeController,155,13,4,0,34,5,8,2,6,2

@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>AuthController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">gamer-eventos-backend</a> &gt; <a href="index.source.html" class="el_package">com.duoc.seguridadcalidad.controller</a> &gt; <span class="el_source">AuthController.java</span></div><h1>AuthController.java</h1><pre class="source lang-java linenums">package com.duoc.seguridadcalidad.controller;
+
+import java.util.List;
+import java.util.Map;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.GrantedAuthority;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.duoc.seguridadcalidad.dto.LoginResponse;
+import com.duoc.seguridadcalidad.security.JwtService;
+
+import jakarta.servlet.http.HttpServletRequest;
+
+/**
+ * API de login. Recibe los parámetros &quot;user&quot; y &quot;encryptedPass&quot; (los nombres
+ * que usa el frontend de la guía) y responde el token JWT con el usuario y sus roles.
+ */
+@RestController
+public class AuthController {
+
+<span class="fc" id="L31">    private static final Logger log = LoggerFactory.getLogger(AuthController.class);</span>
+
+    private final AuthenticationManager authenticationManager;
+    private final JwtService jwtService;
+
+<span class="fc" id="L36">    public AuthController(AuthenticationManager authenticationManager, JwtService jwtService) {</span>
+<span class="fc" id="L37">        this.authenticationManager = authenticationManager;</span>
+<span class="fc" id="L38">        this.jwtService = jwtService;</span>
+<span class="fc" id="L39">    }</span>
+
+    @PostMapping(&quot;/login&quot;)
+    public ResponseEntity&lt;?&gt; login(@RequestParam(&quot;user&quot;) String user,
+                                   @RequestParam(&quot;encryptedPass&quot;) String password,
+                                   HttpServletRequest request) {
+        try {
+<span class="nc" id="L46">            Authentication auth = authenticationManager.authenticate(</span>
+<span class="nc" id="L47">                    UsernamePasswordAuthenticationToken.unauthenticated(user, password));</span>
+<span class="nc" id="L48">            List&lt;String&gt; roles = auth.getAuthorities().stream()</span>
+<span class="nc" id="L49">                    .map(GrantedAuthority::getAuthority)</span>
+<span class="nc" id="L50">                    .toList();</span>
+<span class="nc" id="L51">            String token = jwtService.generarToken(auth.getName(), roles);</span>
+<span class="nc" id="L52">            log.info(&quot;Login exitoso: usuario={}, origen={}&quot;, limpiar(auth.getName()), limpiar(request.getRemoteAddr()));</span>
+<span class="nc" id="L53">            return ResponseEntity.ok(new LoginResponse(token, auth.getName(), roles));</span>
+<span class="nc" id="L54">        } catch (AuthenticationException e) {</span>
+            // Se registra el intento fallido sin la contraseña.
+<span class="nc" id="L56">            log.warn(&quot;Login fallido: usuario={}, origen={}&quot;, limpiar(user), limpiar(request.getRemoteAddr()));</span>
+<span class="nc" id="L57">            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of(&quot;error&quot;, &quot;Credenciales inválidas&quot;));</span>
+        }
+    }
+
+    /** Evita que un nombre de usuario con saltos de línea falsifique entradas del log. */
+    private static String limpiar(String texto) {
+<span class="nc bnc" id="L63" title="All 2 branches missed.">        String limpio = texto == null ? &quot;&quot; : texto.replaceAll(&quot;[\\r\\n\\t]&quot;, &quot;_&quot;);</span>
+<span class="nc bnc" id="L64" title="All 2 branches missed.">        return limpio.length() &gt; 50 ? limpio.substring(0, 50) : limpio;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EventoResumen.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">gamer-eventos-backend</a> &gt; <a href="index.source.html" class="el_package">com.duoc.seguridadcalidad.dto</a> &gt; <span class="el_source">EventoResumen.java</span></div><h1>EventoResumen.java</h1><pre class="source lang-java linenums">package com.duoc.seguridadcalidad.dto;
+
+import java.time.LocalDateTime;
+
+import com.duoc.seguridadcalidad.model.Evento;
+
+/** Datos públicos de un evento, usados en el inicio y en la búsqueda. */
+<span class="nc" id="L8">public record EventoResumen(</span>
+        Long id,
+        String nombre,
+        String categoria,
+        String juego,
+        String ciudad,
+        LocalDateTime fechaHora,
+        boolean destacado,
+        String imagen) {
+
+    public static EventoResumen desde(Evento e) {
+<span class="nc" id="L19">        return new EventoResumen(e.getId(), e.getNombre(), e.getCategoria(), e.getJuego(),</span>
+<span class="nc" id="L20">                e.getCiudad(), e.getFechaHora(), e.isDestacado(), e.getImagen());</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

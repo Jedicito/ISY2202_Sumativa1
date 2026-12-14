@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ComentarioController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">gamer-eventos-frontend</a> &gt; <a href="index.source.html" class="el_package">com.duoc.seguridadcalidad</a> &gt; <span class="el_source">ComentarioController.java</span></div><h1>ComentarioController.java</h1><pre class="source lang-java linenums">package com.duoc.seguridadcalidad;
+
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
+import org.springframework.stereotype.Controller;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+/** [Privadas] Publicar comentarios y ver sus fotos. Solo usuarios autenticados. */
+@Controller
+public class ComentarioController {
+
+    private final EventoService eventoService;
+
+<span class="fc" id="L23">    public ComentarioController(EventoService eventoService) {</span>
+<span class="fc" id="L24">        this.eventoService = eventoService;</span>
+<span class="fc" id="L25">    }</span>
+
+    /** Publica el comentario y vuelve al detalle del evento con un mensaje. */
+    @PostMapping(&quot;/eventos/{id}/comentarios&quot;)
+    public String publicar(@PathVariable Long id,
+                           @RequestParam(defaultValue = &quot;&quot;) String texto,
+                           @RequestParam(defaultValue = &quot;0&quot;) int estrellas,
+                           @RequestParam(required = false) String videoUrl,
+                           @RequestParam(required = false) MultipartFile foto,
+                           RedirectAttributes flash,
+                           HttpServletRequest request, HttpServletResponse response) {
+        try {
+<span class="nc" id="L37">            eventoService.publicarComentario(id, texto, estrellas, videoUrl, foto);</span>
+<span class="nc" id="L38">            flash.addFlashAttribute(&quot;comentarioExito&quot;, &quot;Tu comentario fue publicado.&quot;);</span>
+<span class="nc" id="L39">        } catch (ComentarioRechazadoException e) {</span>
+<span class="nc" id="L40">            flash.addFlashAttribute(&quot;comentarioError&quot;, e.getMessage());</span>
+<span class="nc" id="L41">        } catch (SesionExpiradaException e) {</span>
+<span class="nc" id="L42">            new SecurityContextLogoutHandler().logout(request, response,</span>
+<span class="nc" id="L43">                    SecurityContextHolder.getContext().getAuthentication());</span>
+<span class="nc" id="L44">            return &quot;redirect:/login?expirada&quot;;</span>
+<span class="nc" id="L45">        }</span>
+<span class="nc" id="L46">        return &quot;redirect:/eventos/&quot; + id + &quot;#comentarios&quot;;</span>
+    }
+
+    /**
+     * Foto de un comentario. El navegador no tiene el token JWT, por eso el
+     * frontend la pide al backend con el token de la sesión y la entrega.
+     */
+    @GetMapping(&quot;/comentarios/{id}/foto&quot;)
+    public ResponseEntity&lt;byte[]&gt; foto(@PathVariable Long id) {
+        try {
+<span class="nc" id="L56">            return eventoService.fotoComentario(id);</span>
+<span class="nc" id="L57">        } catch (SesionExpiradaException e) {</span>
+<span class="nc" id="L58">            return ResponseEntity.status(401).build();</span>
+        }
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

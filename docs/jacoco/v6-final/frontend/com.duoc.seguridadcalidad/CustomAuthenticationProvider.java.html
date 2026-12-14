@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>CustomAuthenticationProvider.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">gamer-eventos-frontend</a> &gt; <a href="index.source.html" class="el_package">com.duoc.seguridadcalidad</a> &gt; <span class="el_source">CustomAuthenticationProvider.java</span></div><h1>CustomAuthenticationProvider.java</h1><pre class="source lang-java linenums">package com.duoc.seguridadcalidad;
+
+import java.util.List;
+
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.security.authentication.AuthenticationProvider;
+import org.springframework.security.authentication.AuthenticationServiceException;
+import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.AuthenticationException;
+import org.springframework.security.core.authority.SimpleGrantedAuthority;
+import org.springframework.security.web.authentication.WebAuthenticationDetails;
+import org.springframework.stereotype.Component;
+import org.springframework.util.LinkedMultiValueMap;
+import org.springframework.util.MultiValueMap;
+import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestTemplate;
+
+/**
+ * Autentica al usuario contra la capa backend (POST /login) y guarda el token
+ * JWT en la sesión del usuario (TokenStore).
+ */
+@Component
+public class CustomAuthenticationProvider implements AuthenticationProvider {
+
+<span class="fc" id="L30">    private static final Logger log = LoggerFactory.getLogger(CustomAuthenticationProvider.class);</span>
+
+    private final TokenStore tokenStore;
+    private final String backendUrl;
+    private final RestTemplate restTemplate;
+
+    public CustomAuthenticationProvider(TokenStore tokenStore, RestTemplate restTemplate,
+<span class="fc" id="L37">                                        @Value(&quot;${backend.url}&quot;) String backendUrl) {</span>
+<span class="fc" id="L38">        this.tokenStore = tokenStore;</span>
+<span class="fc" id="L39">        this.restTemplate = restTemplate;</span>
+<span class="fc" id="L40">        this.backendUrl = backendUrl;</span>
+<span class="fc" id="L41">    }</span>
+
+    @Override
+    public Authentication authenticate(final Authentication authentication) throws AuthenticationException {
+<span class="fc" id="L45">        final String name = authentication.getName();</span>
+<span class="fc" id="L46">        final String password = authentication.getCredentials().toString();</span>
+<span class="fc" id="L47">        final String ip = limpiar(origen(authentication));</span>
+
+<span class="fc" id="L49">        final MultiValueMap&lt;String, String&gt; requestBody = new LinkedMultiValueMap&lt;&gt;();</span>
+<span class="fc" id="L50">        requestBody.add(&quot;user&quot;, name);</span>
+<span class="fc" id="L51">        requestBody.add(&quot;encryptedPass&quot;, password);</span>
+
+        final LoginResponse respuesta;
+        try {
+<span class="fc" id="L55">            respuesta = restTemplate.postForObject(backendUrl + &quot;/login&quot;, requestBody, LoginResponse.class);</span>
+<span class="fc" id="L56">        } catch (HttpClientErrorException e) {</span>
+            // 401 u otro error 4xx: credenciales rechazadas por el backend.
+<span class="fc" id="L58">            log.warn(&quot;Login fallido: usuario={}, origen={}&quot;, limpiar(name), ip);</span>
+<span class="fc" id="L59">            throw new BadCredentialsException(&quot;Usuario o contraseña incorrectos&quot;);</span>
+<span class="fc" id="L60">        } catch (RestClientException e) {</span>
+            // El backend no respondió o respondió con error 5xx.
+<span class="fc" id="L62">            log.error(&quot;Login no disponible: el backend no respondió ({})&quot;, e.getClass().getSimpleName());</span>
+<span class="fc" id="L63">            throw new AuthenticationServiceException(&quot;Servicio de autenticación no disponible&quot;);</span>
+<span class="fc" id="L64">        }</span>
+
+<span class="fc bfc" id="L66" title="All 4 branches covered.">        if (respuesta == null || respuesta.token() == null) {</span>
+<span class="fc" id="L67">            throw new AuthenticationServiceException(&quot;Respuesta de autenticación inválida&quot;);</span>
+        }
+
+<span class="fc" id="L70">        tokenStore.setToken(respuesta.token());</span>
+
+        // Roles reales del usuario, entregados por el backend.
+<span class="fc bfc" id="L73" title="All 2 branches covered.">        List&lt;SimpleGrantedAuthority&gt; authorities = respuesta.roles() == null ? List.of()</span>
+<span class="fc" id="L74">                : respuesta.roles().stream().map(SimpleGrantedAuthority::new).toList();</span>
+
+<span class="fc" id="L76">        log.info(&quot;Login exitoso: usuario={}, origen={}&quot;, limpiar(name), ip);</span>
+
+        // La contraseña no se conserva en la sesión.
+<span class="fc" id="L79">        return UsernamePasswordAuthenticationToken.authenticated(respuesta.username(), null, authorities);</span>
+    }
+
+    @Override
+    public boolean supports(Class&lt;?&gt; authentication) {
+<span class="fc" id="L84">        return authentication.equals(UsernamePasswordAuthenticationToken.class);</span>
+    }
+
+    private static String origen(Authentication authentication) {
+<span class="fc bfc" id="L88" title="All 2 branches covered.">        return authentication.getDetails() instanceof WebAuthenticationDetails detalles</span>
+<span class="fc" id="L89">                ? detalles.getRemoteAddress() : &quot;desconocido&quot;;</span>
+    }
+
+    /** Evita que un nombre de usuario con saltos de línea falsifique entradas del log. */
+    private static String limpiar(String texto) {
+<span class="pc bpc" id="L94" title="1 of 2 branches missed.">        String limpio = texto == null ? &quot;&quot; : texto.replaceAll(&quot;[\\r\\n\\t]&quot;, &quot;_&quot;);</span>
+<span class="fc bfc" id="L95" title="All 2 branches covered.">        return limpio.length() &gt; 50 ? limpio.substring(0, 50) : limpio;</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

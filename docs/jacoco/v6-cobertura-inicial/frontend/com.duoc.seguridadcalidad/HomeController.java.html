@@ -1,0 +1,106 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>HomeController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">gamer-eventos-frontend</a> &gt; <a href="index.source.html" class="el_package">com.duoc.seguridadcalidad</a> &gt; <span class="el_source">HomeController.java</span></div><h1>HomeController.java</h1><pre class="source lang-java linenums">package com.duoc.seguridadcalidad;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.security.core.Authentication;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.util.StringUtils;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestParam;
+
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+
+@Controller
+public class HomeController {
+
+<span class="fc" id="L27">    private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern(&quot;dd/MM/yyyy&quot;);</span>
+
+    private final EventoService eventoService;
+    private final String urlPublica;
+
+<span class="fc" id="L32">    public HomeController(EventoService eventoService, @Value(&quot;${app.url-publica}&quot;) String urlPublica) {</span>
+<span class="fc" id="L33">        this.eventoService = eventoService;</span>
+<span class="fc" id="L34">        this.urlPublica = urlPublica;</span>
+<span class="fc" id="L35">    }</span>
+
+    /** [Pública] Inicio: próximos eventos, destacados, avisos y acceso al login. */
+    @GetMapping({&quot;/&quot;, &quot;/home&quot;})
+    public String home(Model model) {
+<span class="nc" id="L40">        List&lt;EventoResumen&gt; eventos = eventoService.buscar(null, null, null, null, null);</span>
+<span class="nc" id="L41">        LocalDateTime ahora = LocalDateTime.now();</span>
+<span class="nc" id="L42">        model.addAttribute(&quot;proximos&quot;, eventos.stream()</span>
+<span class="nc" id="L43">                .filter(e -&gt; e.fechaHora().isAfter(ahora))</span>
+<span class="nc" id="L44">                .toList());</span>
+<span class="nc" id="L45">        model.addAttribute(&quot;destacados&quot;, eventos.stream()</span>
+<span class="nc" id="L46">                .filter(EventoResumen::destacado)</span>
+<span class="nc" id="L47">                .toList());</span>
+<span class="nc" id="L48">        return &quot;home&quot;;</span>
+    }
+
+    /**
+     * [Pública] Búsqueda por nombre, categoría, juego, ciudad y fecha.
+     * Los filtros aplicados se muestran como texto (no dentro de atributos HTML).
+     */
+    @GetMapping(&quot;/buscar&quot;)
+    public String buscar(@RequestParam(required = false) String nombre,
+                         @RequestParam(required = false) String categoria,
+                         @RequestParam(required = false) String juego,
+                         @RequestParam(required = false) String ciudad,
+                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate fecha,
+                         Model model) {
+<span class="nc" id="L62">        List&lt;String&gt; filtros = new ArrayList&lt;&gt;();</span>
+<span class="nc" id="L63">        agregarFiltro(filtros, &quot;Nombre&quot;, nombre);</span>
+<span class="nc" id="L64">        agregarFiltro(filtros, &quot;Categoría&quot;, categoria);</span>
+<span class="nc" id="L65">        agregarFiltro(filtros, &quot;Juego&quot;, juego);</span>
+<span class="nc" id="L66">        agregarFiltro(filtros, &quot;Ciudad&quot;, ciudad);</span>
+<span class="nc bnc" id="L67" title="All 2 branches missed.">        if (fecha != null) {</span>
+<span class="nc" id="L68">            filtros.add(&quot;Fecha: &quot; + fecha.format(FORMATO_FECHA));</span>
+        }
+
+<span class="nc" id="L71">        model.addAttribute(&quot;eventos&quot;, eventoService.buscar(nombre, categoria, juego, ciudad, fecha));</span>
+<span class="nc" id="L72">        model.addAttribute(&quot;filtros&quot;, filtros);</span>
+<span class="nc" id="L73">        return &quot;buscar&quot;;</span>
+    }
+
+    /**
+     * [Privada] Detalle del evento con sus comentarios, valoración promedio y
+     * enlaces para compartir. Solo usuarios autenticados.
+     */
+    @GetMapping(&quot;/eventos/{id}&quot;)
+    public String detalle(@PathVariable Long id, Model model, Authentication autenticacion,
+                          HttpServletRequest request, HttpServletResponse response) {
+        try {
+<span class="nc" id="L84">            EventoDetalle evento = eventoService.detalle(id);</span>
+<span class="nc" id="L85">            ComentariosEvento comentarios = eventoService.comentarios(id);</span>
+<span class="nc" id="L86">            model.addAttribute(&quot;evento&quot;, evento);</span>
+<span class="nc" id="L87">            model.addAttribute(&quot;comentarios&quot;, comentarios);</span>
+<span class="nc" id="L88">            model.addAttribute(&quot;yaComento&quot;, comentarios.comentarios().stream()</span>
+<span class="nc" id="L89">                    .anyMatch(c -&gt; c.autor().equals(autenticacion.getName())));</span>
+<span class="nc" id="L90">            model.addAttribute(&quot;enlace&quot;, urlPublica + &quot;/eventos/&quot; + evento.id());</span>
+<span class="nc" id="L91">            return &quot;evento&quot;;</span>
+<span class="nc" id="L92">        } catch (SesionExpiradaException e) {</span>
+            // El token ya no es válido: se cierra la sesión y se pide iniciar sesión de nuevo.
+<span class="nc" id="L94">            new SecurityContextLogoutHandler().logout(request, response,</span>
+<span class="nc" id="L95">                    SecurityContextHolder.getContext().getAuthentication());</span>
+<span class="nc" id="L96">            return &quot;redirect:/login?expirada&quot;;</span>
+        }
+    }
+
+    private static void agregarFiltro(List&lt;String&gt; filtros, String etiqueta, String valor) {
+<span class="nc bnc" id="L101" title="All 2 branches missed.">        if (StringUtils.hasText(valor)) {</span>
+<span class="nc" id="L102">            filtros.add(etiqueta + &quot;: &quot; + valor.trim());</span>
+        }
+<span class="nc" id="L104">    }</span>
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>ComentarioController.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">gamer-eventos-backend</a> &gt; <a href="index.source.html" class="el_package">com.duoc.seguridadcalidad.controller</a> &gt; <span class="el_source">ComentarioController.java</span></div><h1>ComentarioController.java</h1><pre class="source lang-java linenums">package com.duoc.seguridadcalidad.controller;
+
+import java.util.Map;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RequestPart;
+import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
+
+import com.duoc.seguridadcalidad.dto.ComentariosEvento;
+import com.duoc.seguridadcalidad.service.ComentarioService;
+import com.duoc.seguridadcalidad.service.ComentarioService.FotoComentario;
+import com.duoc.seguridadcalidad.service.SolicitudInvalidaException;
+
+/** [Privadas] APIs de comentarios, valoraciones y fotos. Todas requieren token JWT. */
+@RestController
+public class ComentarioController {
+
+    private final ComentarioService comentarioService;
+
+<span class="fc" id="L29">    public ComentarioController(ComentarioService comentarioService) {</span>
+<span class="fc" id="L30">        this.comentarioService = comentarioService;</span>
+<span class="fc" id="L31">    }</span>
+
+    /** Comentarios de un evento y su valoración promedio. */
+    @GetMapping(&quot;/eventos/{id}/comentarios&quot;)
+    public ComentariosEvento listar(@PathVariable Long id) {
+<span class="fc" id="L36">        return comentarioService.listar(id);</span>
+    }
+
+    /** Publica el comentario del usuario del token. Responde 201 si se guardó. */
+    @PostMapping(path = &quot;/eventos/{id}/comentarios&quot;, consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity&lt;Void&gt; publicar(@PathVariable Long id,
+                                         @RequestParam(defaultValue = &quot;&quot;) String texto,
+                                         @RequestParam(defaultValue = &quot;0&quot;) int estrellas,
+                                         @RequestParam(required = false) String videoUrl,
+                                         @RequestPart(required = false) MultipartFile foto,
+                                         Authentication autenticacion) {
+<span class="fc" id="L47">        comentarioService.publicar(id, autenticacion.getName(), texto, estrellas, videoUrl, foto);</span>
+<span class="fc" id="L48">        return ResponseEntity.status(HttpStatus.CREATED).build();</span>
+    }
+
+    /** Foto de un comentario. */
+    @GetMapping(&quot;/comentarios/{id}/foto&quot;)
+    public ResponseEntity&lt;byte[]&gt; foto(@PathVariable Long id) {
+<span class="fc" id="L54">        FotoComentario foto = comentarioService.obtenerFoto(id);</span>
+<span class="fc" id="L55">        return ResponseEntity.ok().contentType(foto.tipo()).body(foto.contenido());</span>
+    }
+
+    /** Datos inválidos: 400 con un mensaje para mostrar al usuario. */
+    @ExceptionHandler(SolicitudInvalidaException.class)
+    public ResponseEntity&lt;Map&lt;String, String&gt;&gt; solicitudInvalida(SolicitudInvalidaException e) {
+<span class="fc" id="L61">        return ResponseEntity.badRequest().body(Map.of(&quot;error&quot;, e.getMessage()));</span>
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

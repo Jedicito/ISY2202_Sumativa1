@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?><!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd"><html xmlns="http://www.w3.org/1999/xhtml" lang="es"><head><meta http-equiv="Content-Type" content="text/html;charset=UTF-8"/><link rel="stylesheet" href="../jacoco-resources/report.css" type="text/css"/><link rel="shortcut icon" href="../jacoco-resources/report.gif" type="image/gif"/><title>EventoRepository.java</title><link rel="stylesheet" href="../jacoco-resources/prettify.css" type="text/css"/><script type="text/javascript" src="../jacoco-resources/prettify.js"></script></head><body onload="window['PR_TAB_WIDTH']=4;prettyPrint()"><div class="breadcrumb" id="breadcrumb"><span class="info"><a href="../jacoco-sessions.html" class="el_session">Sessions</a></span><a href="../index.html" class="el_report">gamer-eventos-backend</a> &gt; <a href="index.source.html" class="el_package">com.duoc.seguridadcalidad.repository</a> &gt; <span class="el_source">EventoRepository.java</span></div><h1>EventoRepository.java</h1><pre class="source lang-java linenums">package com.duoc.seguridadcalidad.repository;
+
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
+
+import org.springframework.data.jpa.domain.Specification;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.util.StringUtils;
+
+import com.duoc.seguridadcalidad.model.Evento;
+
+import jakarta.persistence.criteria.Predicate;
+
+public interface EventoRepository extends JpaRepository&lt;Evento, Long&gt;, JpaSpecificationExecutor&lt;Evento&gt; {
+
+    /**
+     * Construye los filtros de búsqueda. Cada filtro es opcional y se aplica
+     * solo si viene informado. Los valores se envían a la base de datos como
+     * parámetros (Criteria API), nunca concatenados en el SQL.
+     */
+    static Specification&lt;Evento&gt; filtrar(String nombre, String categoria, String juego,
+                                         String ciudad, LocalDate fecha) {
+<span class="fc" id="L27">        return (root, query, cb) -&gt; {</span>
+<span class="fc" id="L28">            List&lt;Predicate&gt; filtros = new ArrayList&lt;&gt;();</span>
+<span class="fc bfc" id="L29" title="All 2 branches covered.">            if (StringUtils.hasText(nombre)) {</span>
+<span class="fc" id="L30">                filtros.add(cb.like(root.&lt;String&gt;get(&quot;nombre&quot;), &quot;%&quot; + nombre.trim() + &quot;%&quot;));</span>
+            }
+<span class="fc bfc" id="L32" title="All 2 branches covered.">            if (StringUtils.hasText(categoria)) {</span>
+<span class="fc" id="L33">                filtros.add(cb.like(root.&lt;String&gt;get(&quot;categoria&quot;), &quot;%&quot; + categoria.trim() + &quot;%&quot;));</span>
+            }
+<span class="fc bfc" id="L35" title="All 2 branches covered.">            if (StringUtils.hasText(juego)) {</span>
+<span class="fc" id="L36">                filtros.add(cb.like(root.&lt;String&gt;get(&quot;juego&quot;), &quot;%&quot; + juego.trim() + &quot;%&quot;));</span>
+            }
+<span class="fc bfc" id="L38" title="All 2 branches covered.">            if (StringUtils.hasText(ciudad)) {</span>
+<span class="fc" id="L39">                filtros.add(cb.like(root.&lt;String&gt;get(&quot;ciudad&quot;), &quot;%&quot; + ciudad.trim() + &quot;%&quot;));</span>
+            }
+<span class="fc bfc" id="L41" title="All 2 branches covered.">            if (fecha != null) {</span>
+<span class="fc" id="L42">                filtros.add(cb.between(root.&lt;LocalDateTime&gt;get(&quot;fechaHora&quot;), fecha.atStartOfDay(), fecha.atTime(LocalTime.MAX)));</span>
+            }
+<span class="fc" id="L44">            return cb.and(filtros.toArray(new Predicate[0]));</span>
+        };
+    }
+}
+</pre><div class="footer"><span class="right">Created with <a href="http://www.jacoco.org/jacoco">JaCoCo</a> 0.8.15.202606040825</span></div></body></html>

@@ -28,13 +28,15 @@ import org.springframework.web.util.UriComponentsBuilder;
 @Service
 public class EventoService {
 
-    private final RestTemplate restTemplate = new RestTemplate();
+    private final RestTemplate restTemplate;
     private final String backendUrl;
     private final TokenStore tokenStore;
 
-    public EventoService(@Value("${backend.url}") String backendUrl, TokenStore tokenStore) {
+    public EventoService(@Value("${backend.url}") String backendUrl, TokenStore tokenStore,
+                         RestTemplate restTemplate) {
         this.backendUrl = backendUrl;
         this.tokenStore = tokenStore;
+        this.restTemplate = restTemplate;
     }
 
     /** API pública: lista o busca eventos. Los filtros vacíos se omiten. */

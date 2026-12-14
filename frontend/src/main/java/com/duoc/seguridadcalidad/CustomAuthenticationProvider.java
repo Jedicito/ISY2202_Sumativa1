@@ -31,10 +31,12 @@ public class CustomAuthenticationProvider implements AuthenticationProvider {
 
     private final TokenStore tokenStore;
     private final String backendUrl;
-    private final RestTemplate restTemplate = new RestTemplate();
+    private final RestTemplate restTemplate;
 
-    public CustomAuthenticationProvider(TokenStore tokenStore, @Value("${backend.url}") String backendUrl) {
+    public CustomAuthenticationProvider(TokenStore tokenStore, RestTemplate restTemplate,
+                                        @Value("${backend.url}") String backendUrl) {
         this.tokenStore = tokenStore;
+        this.restTemplate = restTemplate;
         this.backendUrl = backendUrl;
     }
 
